@@ -9,6 +9,9 @@ import CoveragePage from './pages/CoveragePage'
 import MapsPage from './pages/MapsPage'
 import BricksPage from './pages/BricksPage'
 import ProcessMapPage from './pages/ProcessMapPage'
+import RiskPage from './pages/RiskPage'
+import SmeMapPage from './pages/SmeMapPage'
+import ComparePage from './pages/ComparePage'
 
 export default function App() {
   return (
@@ -25,6 +28,9 @@ export default function App() {
           <Route path="/maps" element={<MapsPage />} />
           <Route path="/bricks" element={<BricksPage />} />
           <Route path="/process-map/:processName" element={<ProcessMapPage />} />
+          <Route path="/risk" element={<RiskPage />} />
+          <Route path="/sme-map" element={<SmeMapPage />} />
+          <Route path="/compare" element={<ComparePage />} />
           <Route path="/dashboard" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

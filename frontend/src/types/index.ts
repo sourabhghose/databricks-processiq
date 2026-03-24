@@ -81,3 +81,34 @@ export interface Message {
   content: string
   timestamp: string
 }
+
+export interface RiskScore {
+  process_name: string
+  total_steps: number
+  sme_count: number
+  session_count: number
+  low_confidence_steps: number
+  medium_confidence_steps: number
+  missing_owners: number
+  missing_systems: number
+  decision_count: number
+  exception_count: number
+  handoff_count: number
+  regulatory_count: number
+  followup_count: number
+  risk_score: number
+}
+
+export interface SmeCoverage {
+  source_sme_email: string
+  process_name: string
+  steps_contributed: number
+  session_count: number
+  high_confidence_steps: number
+  pct_high_confidence: number
+}
+
+export interface EnrichedGap extends GapRecord {
+  confidence: 'high' | 'medium' | 'low'
+  priority_score: number
+}

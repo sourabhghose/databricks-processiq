@@ -234,3 +234,18 @@ async def ingest_document(request: IngestDocumentRequest):
         "file_written": request.file_path,
         "message": "Document uploaded. KA will index on next sync.",
     }
+
+
+@router.get("/risk-scores")
+async def get_risk_scores():
+    return _delta.get_risk_scores()
+
+
+@router.get("/sme-coverage")
+async def get_sme_coverage():
+    return _delta.get_sme_coverage()
+
+
+@router.get("/enriched-gaps")
+async def get_enriched_gaps():
+    return _delta.get_enriched_gaps()

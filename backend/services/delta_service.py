@@ -323,3 +323,126 @@ class DeltaService:
         """
         rows = self._execute_sql(sql, [process_name])
         return rows[0]["process_id"] if rows else None
+
+    def get_risk_scores(self) -> list[dict]:
+        sql = f"""
+        WITH risk_factors AS (
+            SELECT
+                process_name,
+                COUNT(*) AS total_steps,
+                COUNT(DISTINCT source_sme_email) AS sme_count,
+                COUNT(DISTINCT session_id) AS session_count,
+                SUM(CASE WHEN confidence = 'low' THEN 1 ELSE 0 END) AS low_confidence_steps,
+                SUM(CASE WHEN confidence = 'medium' THEN 1 ELSE 0 END) AS medium_confidence_steps,
+                SUM(CASE WHEN step_owner IS NULL THEN 1 ELSE 0 END) AS missing_owners,
+                SUM(CASE WHEN system_used IS NULL THEN 1 ELSE 0 END) AS missing_systems,
+                SUM(CASE WHEN is_decision_point = TRUE THEN 1 ELSE 0 END) AS decision_count,
+                SUM(CASE WHEN exception_path IS NOT NULL THEN 1 ELSE 0 END) AS exception_count,
+                SUM(CASE WHEN handoff_to IS NOT NULL THEN 1 ELSE 0 END) AS handoff_count,
+                SUM(CASE WHEN regulatory_checkpoint = TRUE THEN 1 ELSE 0 END) AS regulatory_count,
+                SUM(CASE WHEN needs_followup = TRUE THEN 1 ELSE 0 END) AS followup_count
+            FROM {self.catalog}.structured.steps
+            GROUP BY process_name
+        )
+        SELECT
+            process_name,
+            total_steps,
+            sme_count,
+            session_count,
+            low_confidence_steps,
+            medium_confidence_steps,
+            missing_owners,
+            missing_systems,
+            decision_count,
+            exception_count,
+            handoff_count,
+            regulatory_count,
+            followup_count,
+            CAST(
+                CASE WHEN sme_count = 1 THEN 30 ELSE CASE WHEN sme_count = 2 THEN 10 ELSE 0 END END +
+                CASE WHEN CAST(low_confidence_steps AS DOUBLE) / total_steps > 0.3 THEN 30
+                     WHEN CAST(low_confidence_steps AS DOUBLE) / total_steps > 0.1 THEN 15
+                     ELSE 0 END +
+                CASE WHEN CAST(missing_owners AS DOUBLE) / total_steps > 0.5 THEN 20
+                     WHEN CAST(missing_owners AS DOUBLE) / total_steps > 0.2 THEN 10
+                     ELSE 0 END +
+                CASE WHEN exception_count = 0 THEN 15 ELSE 0 END +
+                CASE WHEN regulatory_count > 0 AND exception_count = 0 THEN 5 ELSE 0 END +
+                CASE WHEN CAST(followup_count AS DOUBLE) / total_steps > 0.4 THEN 10 ELSE 0 END
+            AS INT) AS risk_score
+        FROM risk_factors
+        ORDER BY risk_score DESC
+        """
+        return self._execute_sql(sql)
+
+    def get_sme_coverage(self) -> list[dict]:
+        sql = f"""
+        SELECT
+            source_sme_email,
+            process_name,
+            COUNT(*) AS steps_contributed,
+            COUNT(DISTINCT session_id) AS session_count,
+            SUM(CASE WHEN confidence = 'high' THEN 1 ELSE 0 END) AS high_confidence_steps,
+            ROUND(CAST(SUM(CASE WHEN confidence = 'high' THEN 1 ELSE 0 END) AS DOUBLE) / COUNT(*) * 100, 1) AS pct_high_confidence
+        FROM {self.catalog}.structured.steps
+        GROUP BY source_sme_email, process_name
+        ORDER BY source_sme_email, steps_contributed DESC
+        """
+        return self._execute_sql(sql)
+
+    def get_enriched_gaps(self) -> list[dict]:
+        sql = f"""
+        WITH process_totals AS (
+            SELECT process_name, COUNT(*) AS total_steps
+            FROM {self.catalog}.structured.steps
+            GROUP BY process_name
+        ),
+        raw_gaps AS (
+            SELECT
+                s.process_name,
+                s.step_number,
+                s.step_description,
+                s.source_sme_email,
+                s.session_id,
+                s.confidence,
+                s.needs_followup,
+                CASE
+                    WHEN s.confidence = 'low' THEN 'Low confidence extraction'
+                    WHEN s.step_owner IS NULL THEN 'Missing step owner'
+                    WHEN s.system_used IS NULL THEN 'Missing system used'
+                    WHEN s.exception_path IS NULL THEN 'No exception path defined'
+                    ELSE 'Needs follow-up'
+                END AS gap_reason,
+                CASE
+                    WHEN s.confidence = 'low' THEN 3
+                    WHEN s.confidence = 'medium' THEN 2
+                    ELSE 1
+                END AS confidence_weight
+            FROM {self.catalog}.structured.steps s
+            WHERE s.needs_followup = TRUE
+               OR s.confidence IN ('low', 'medium')
+               OR s.step_owner IS NULL
+               OR s.system_used IS NULL
+               OR s.exception_path IS NULL
+        )
+        SELECT
+            g.process_name,
+            g.step_number,
+            g.step_description,
+            g.source_sme_email,
+            g.session_id,
+            g.gap_reason,
+            g.confidence,
+            CAST(
+                g.confidence_weight * 20 +
+                CASE WHEN g.gap_reason = 'Low confidence extraction' THEN 30
+                     WHEN g.gap_reason = 'Missing step owner' THEN 20
+                     WHEN g.gap_reason = 'No exception path defined' THEN 15
+                     ELSE 10 END +
+                CAST(100 AS DOUBLE) / COALESCE(p.total_steps, 10)
+            AS INT) AS priority_score
+        FROM raw_gaps g
+        LEFT JOIN process_totals p ON g.process_name = p.process_name
+        ORDER BY priority_score DESC, g.process_name, g.step_number
+        """
+        return self._execute_sql(sql)

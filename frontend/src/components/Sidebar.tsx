@@ -8,6 +8,9 @@ import {
   ChartBarIcon,
   MapIcon,
   CpuChipIcon,
+  ShieldExclamationIcon,
+  UserGroupIcon,
+  ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline'
 
 const navItems = [
@@ -18,6 +21,9 @@ const navItems = [
   { to: '/gaps', icon: ExclamationTriangleIcon, label: 'Gap Report' },
   { to: '/coverage', icon: ChartBarIcon, label: 'Coverage' },
   { to: '/maps', icon: MapIcon, label: 'Process Maps' },
+  { to: '/risk', icon: ShieldExclamationIcon, label: 'Risk Scores' },
+  { to: '/sme-map', icon: UserGroupIcon, label: 'SME Coverage' },
+  { to: '/compare', icon: ArrowsRightLeftIcon, label: 'Compare' },
   { to: '/bricks', icon: CpuChipIcon, label: 'Agent Bricks' },
 ]
 

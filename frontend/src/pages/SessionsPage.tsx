@@ -3,11 +3,77 @@ import { useNavigate } from 'react-router-dom'
 import { useDashboard } from '../hooks/useDashboard'
 import StepsTable, { statusBadge } from '../components/StepsTable'
 
+interface Turn {
+  user_message: string
+  agent_message: string
+  timestamp: string
+}
+
+function TranscriptModal({ sessionId, processName, onClose, fetchTranscript }: {
+  sessionId: string
+  processName: string
+  onClose: () => void
+  fetchTranscript: (id: string) => Promise<Turn[]>
+}) {
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchTranscript(sessionId).then(t => { setTurns(t); setLoading(false) }).catch(() => setLoading(false))
+  }, [sessionId])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl">
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <div>
+            <h2 className="text-lg font-bold text-text-primary">Interview Transcript</h2>
+            <p className="text-sm text-text-muted">{processName}</p>
+          </div>
+          <button onClick={onClose} className="text-text-muted hover:text-text-primary p-1 rounded transition">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {loading ? (
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => <div key={i} className="h-16 bg-surface-elevated rounded-xl animate-pulse" />)}
+            </div>
+          ) : !turns.length ? (
+            <p className="text-center text-text-muted text-sm py-8">No transcript available for this session.</p>
+          ) : (
+            turns.map((turn, i) => (
+              <div key={i} className="space-y-2">
+                <div className="flex justify-end">
+                  <div className="max-w-[80%] bg-primary/10 border border-primary/20 rounded-xl rounded-tr-sm px-4 py-2.5">
+                    <p className="text-xs text-primary font-medium mb-1">SME</p>
+                    <p className="text-sm text-text-primary">{turn.user_message}</p>
+                  </div>
+                </div>
+                <div className="flex justify-start">
+                  <div className="max-w-[80%] bg-surface-elevated border border-border rounded-xl rounded-tl-sm px-4 py-2.5">
+                    <p className="text-xs text-text-muted font-medium mb-1">ProcessIQ</p>
+                    <p className="text-sm text-text-secondary">{turn.agent_message}</p>
+                  </div>
+                </div>
+                {i < turns.length - 1 && <hr className="border-border/30" />}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SessionsPage() {
-  const { sessions, fetchSessions, runExtraction, resetSession } = useDashboard()
+  const { sessions, fetchSessions, runExtraction, resetSession, fetchTranscript } = useDashboard()
   const navigate = useNavigate()
   const [extractingSession, setExtractingSession] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [replaySession, setReplaySession] = useState<{ sessionId: string; processName: string } | null>(null)
 
   useEffect(() => { fetchSessions() }, [])
 
@@ -52,7 +118,12 @@ export default function SessionsPage() {
           key: 'session_id',
           label: 'Actions',
           render: (_: string, row: any) => (
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
+              <button
+                onClick={() => setReplaySession({ sessionId: row.session_id, processName: row.process_name })}
+                className="px-3 py-1.5 text-xs font-medium bg-[#8b5cf6]/10 text-[#8b5cf6] rounded-lg hover:bg-[#8b5cf6]/20 transition">
+                Replay
+              </button>
               {row.status === 'in_progress' ? (
                 <button
                   onClick={() => navigate(`/interview?process=${encodeURIComponent(row.process_name)}&prior_session=${row.session_id}`)}
@@ -88,6 +159,15 @@ export default function SessionsPage() {
           ),
         },
       ]} />
+
+      {replaySession && (
+        <TranscriptModal
+          sessionId={replaySession.sessionId}
+          processName={replaySession.processName}
+          onClose={() => setReplaySession(null)}
+          fetchTranscript={fetchTranscript}
+        />
+      )}
     </div>
   )
 }

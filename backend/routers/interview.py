@@ -53,6 +53,11 @@ async def get_session(session_id: str, svc: AgentService = Depends(get_agent_ser
     return svc.delta.get_conversation_history(session_id)
 
 
+@router.get("/session/{session_id}/transcript")
+async def get_transcript(session_id: str, svc: AgentService = Depends(get_agent_service)):
+    return svc.delta.get_conversation_history(session_id)
+
+
 @router.post("/session/{session_id}/reset")
 async def reset_session(session_id: str, svc: AgentService = Depends(get_agent_service)):
     """Clear downstream data (steps, followups) and mark session as editable."""

@@ -7,6 +7,9 @@ import type {
   CoverageData,
   FollowUpRecord,
   AgentBricksStatus,
+  RiskScore,
+  SmeCoverage,
+  EnrichedGap,
 } from '../types'
 
 export function useDashboard() {
@@ -98,10 +101,30 @@ export function useDashboard() {
     return data
   }, [])
 
+  const fetchRiskScores = useCallback(async () => {
+    const { data } = await axios.get('/api/dashboard/risk-scores')
+    return data as RiskScore[]
+  }, [])
+
+  const fetchSmeCoverage = useCallback(async () => {
+    const { data } = await axios.get('/api/dashboard/sme-coverage')
+    return data as SmeCoverage[]
+  }, [])
+
+  const fetchEnrichedGaps = useCallback(async () => {
+    const { data } = await axios.get('/api/dashboard/enriched-gaps')
+    return data as EnrichedGap[]
+  }, [])
+
+  const fetchTranscript = useCallback(async (sessionId: string) => {
+    const { data } = await axios.get(`/api/interview/session/${sessionId}/transcript`)
+    return data as { user_message: string; agent_message: string; timestamp: string }[]
+  }, [])
+
   return {
     sessions, steps, gaps, coverage, followups, processes, bricksStatus, loading,
     fetchSessions, fetchSteps, fetchGaps, fetchCoverage, fetchFollowups,
     fetchProcesses, fetchBricksStatus, generateFollowups, runSupervisor, runExtraction, resetSession,
-    queryGenie,
+    queryGenie, fetchRiskScores, fetchSmeCoverage, fetchEnrichedGaps, fetchTranscript,
   }
 }
