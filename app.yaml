@@ -1,0 +1,22 @@
+command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+env:
+  - name: SERVING_ENDPOINT_NAME
+    value: "databricks-claude-sonnet-4-5"
+  - name: KA_ENDPOINT_NAME
+    value: "ka-3047f1ea-endpoint"
+  - name: KA_TILE_ID
+    value: "3047f1ea-0adb-4674-9818-9690d219c3c1"
+  - name: IE_ENDPOINT_NAME
+    value: ""
+  - name: MAS_ENDPOINT_NAME
+    value: "databricks-claude-sonnet-4-5"
+  - name: MAS_TILE_ID
+    value: ""
+  - name: GENIE_SPACE_ID
+    value: "01f126d2147811358331d205c29f2c75"
+  - name: CATALOG
+    value: "ausnet_process_intel_catalog"
+  - name: SQL_WAREHOUSE_ID
+    value: "33baaa9523773520"
+  - name: APP_BASE_URL
+    value: "https://ausnet-process-intel-1444828305810485.aws.databricksapps.com"
