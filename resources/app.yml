@@ -1,0 +1,49 @@
+resources:
+  apps:
+    processiq_app:
+      name: ${var.app_name}
+      description: "AI-powered process intelligence — capture, structure, and analyse institutional knowledge via SME interviews"
+
+      source_code_path: .
+
+      config:
+        command:
+          - uvicorn
+          - backend.main:app
+          - "--host"
+          - "0.0.0.0"
+          - "--port"
+          - "8000"
+
+        env:
+          - name: SERVING_ENDPOINT_NAME
+            value: ${var.serving_endpoint}
+          - name: KA_ENDPOINT_NAME
+            value: ${var.ka_endpoint_name}
+          - name: KA_TILE_ID
+            value: ${var.ka_tile_id}
+          - name: MAS_ENDPOINT_NAME
+            value: ${var.mas_endpoint_name}
+          - name: MAS_TILE_ID
+            value: ${var.mas_tile_id}
+          - name: GENIE_SPACE_ID
+            value: ${var.genie_space_id}
+          - name: CATALOG
+            value: ${var.catalog}
+          - name: SQL_WAREHOUSE_ID
+            value: ${resources.sql_warehouses.processiq_warehouse.id}
+          - name: APP_BASE_URL
+            value: ${var.app_base_url}
+          - name: IE_ENDPOINT_NAME
+            value: ""
+
+      resources:
+        - name: processiq_warehouse
+          description: "SQL Warehouse for analytics queries and Genie"
+          sql_warehouse:
+            id: ${resources.sql_warehouses.processiq_warehouse.id}
+            permission: CAN_USE
+
+      permissions:
+        - level: APP_MANAGER
+          user_name: ${workspace.current_user.userName}

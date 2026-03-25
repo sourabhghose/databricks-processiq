@@ -1,0 +1,89 @@
+bundle:
+  name: processiq
+
+# ---------------------------------------------------------------------------
+# Variables — override per target or via CLI: --var "key=value"
+# ---------------------------------------------------------------------------
+variables:
+  catalog:
+    description: "Unity Catalog catalog name"
+    default: process_intelligence
+
+  app_name:
+    description: "Databricks App name"
+    default: processiq
+
+  warehouse_name:
+    description: "SQL Warehouse name"
+    default: "ProcessIQ Warehouse"
+
+  warehouse_size:
+    description: "SQL Warehouse cluster size (2X-Small, X-Small, Small, Medium)"
+    default: "2X-Small"
+
+  serving_endpoint:
+    description: "Foundation model endpoint for SME interviews"
+    default: "databricks-claude-sonnet-4-5"
+
+  ka_endpoint_name:
+    description: "Knowledge Assistant serving endpoint name — set after creating the KA tile in UI"
+    default: ""
+
+  ka_tile_id:
+    description: "Knowledge Assistant tile ID — set after creating the KA tile in UI"
+    default: ""
+
+  genie_space_id:
+    description: "Genie Space ID — auto-populated by processiq_agent_bricks job"
+    default: ""
+
+  mas_endpoint_name:
+    description: "Supervisor Agent endpoint name (optional)"
+    default: ""
+
+  mas_tile_id:
+    description: "Supervisor Agent tile ID (optional)"
+    default: ""
+
+  app_base_url:
+    description: "Public URL of the deployed app — set after first deploy"
+    default: ""
+
+# ---------------------------------------------------------------------------
+# Workspace layout
+# ---------------------------------------------------------------------------
+workspace:
+  root_path: /Workspace/Users/${workspace.current_user.userName}/${bundle.name}-${bundle.target}
+
+# ---------------------------------------------------------------------------
+# Resource files
+# ---------------------------------------------------------------------------
+include:
+  - resources/*.yml
+
+# ---------------------------------------------------------------------------
+# Targets
+# ---------------------------------------------------------------------------
+targets:
+  dev:
+    default: true
+    mode: development
+    variables:
+      catalog: process_intelligence_dev
+      app_name: processiq-dev
+      warehouse_name: "ProcessIQ Dev Warehouse"
+
+  staging:
+    mode: development
+    variables:
+      catalog: process_intelligence_staging
+      app_name: processiq-staging
+      warehouse_name: "ProcessIQ Staging Warehouse"
+
+  prod:
+    mode: production
+    variables:
+      catalog: process_intelligence
+      app_name: processiq
+      warehouse_name: "ProcessIQ Warehouse"
+      warehouse_size: "Small"

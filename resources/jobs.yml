@@ -1,0 +1,134 @@
+resources:
+  jobs:
+    # -----------------------------------------------------------------------
+    # One-time idempotent setup: creates catalog, schemas, tables, volume
+    # Run once on first deploy or when schema changes
+    # -----------------------------------------------------------------------
+    processiq_setup:
+      name: "ProcessIQ — Catalog Setup [${bundle.target}]"
+      description: "Idempotent DDL job: creates Unity Catalog objects required by ProcessIQ"
+
+      queue:
+        enabled: true
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+            dependencies:
+              - databricks-sdk>=0.28
+              - requests>=2.31
+
+      tasks:
+        - task_key: init_catalog
+          description: "Create catalog, schemas, tables, and documents volume"
+          environment_key: default
+          spark_python_task:
+            python_file: ../setup/init_catalog.py
+            parameters:
+              - "--warehouse-id"
+              - ${resources.sql_warehouses.processiq_warehouse.id}
+          environment_variables:
+            CATALOG: ${var.catalog}
+          libraries:
+            - pypi:
+                package: databricks-sdk>=0.28
+          timeout_seconds: 300
+          max_retries: 1
+
+      tags:
+        project: processiq
+        environment: ${bundle.target}
+
+    # -----------------------------------------------------------------------
+    # Agent Bricks setup: creates Genie Space, discovers KA/MAS tile IDs,
+    # and patches app.yaml. Run after init_catalog + KA tile created in UI.
+    # -----------------------------------------------------------------------
+    processiq_agent_bricks:
+      name: "ProcessIQ — Agent Bricks Setup [${bundle.target}]"
+      description: "Creates Genie Space, discovers KA/MAS endpoints, patches app.yaml"
+
+      queue:
+        enabled: true
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+            dependencies:
+              - databricks-sdk>=0.28
+              - requests>=2.31
+              - pyyaml>=6.0
+
+      tasks:
+        - task_key: init_agent_bricks
+          description: "Create Genie Space, discover Agent Brick tiles"
+          environment_key: default
+          spark_python_task:
+            python_file: ../setup/init_agent_bricks.py
+          environment_variables:
+            CATALOG: ${var.catalog}
+            SQL_WAREHOUSE_ID: ${resources.sql_warehouses.processiq_warehouse.id}
+          libraries:
+            - pypi:
+                package: databricks-sdk>=0.28
+            - pypi:
+                package: requests>=2.31
+            - pypi:
+                package: pyyaml>=6.0
+          timeout_seconds: 300
+
+      tags:
+        project: processiq
+        environment: ${bundle.target}
+
+    # -----------------------------------------------------------------------
+    # Extraction job: runs every 30 min to process new interview sessions
+    # into structured.steps, detect gaps, run supervisor analysis
+    # -----------------------------------------------------------------------
+    processiq_extraction:
+      name: "ProcessIQ — Extraction Pipeline [${bundle.target}]"
+      description: "Processes completed interview sessions → structured steps, gaps, follow-ups"
+
+      schedule:
+        quartz_cron_expression: "0 0/30 * * * ?"
+        timezone_id: "UTC"
+        pause_status: UNPAUSED
+
+      queue:
+        enabled: true
+
+      max_concurrent_runs: 1
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+            dependencies:
+              - databricks-sdk>=0.28
+              - openai>=1.30
+              - langgraph>=0.2
+              - mlflow>=2.15
+              - pydantic>=2.7
+              - requests>=2.31
+
+      tasks:
+        - task_key: run_extraction
+          description: "Extract steps from all unprocessed interview sessions"
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/extraction_job.py
+          environment_variables:
+            CATALOG: ${var.catalog}
+            SQL_WAREHOUSE_ID: ${resources.sql_warehouses.processiq_warehouse.id}
+            SERVING_ENDPOINT_NAME: ${var.serving_endpoint}
+            KA_ENDPOINT_NAME: ${var.ka_endpoint_name}
+            MAS_ENDPOINT_NAME: ${var.mas_endpoint_name}
+            APP_BASE_URL: ${var.app_base_url}
+          timeout_seconds: 1800
+          max_retries: 2
+          retry_on_timeout: true
+
+      tags:
+        project: processiq
+        environment: ${bundle.target}
